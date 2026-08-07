@@ -33,6 +33,9 @@ create table if not exists public.gas_rows (
 alter table public.utility_rows add column if not exists electricity_consumption numeric;
 alter table public.utility_rows add column if not exists water_consumption numeric;
 alter table public.gas_rows add column if not exists gas_consumption numeric;
+alter table public.utility_rows add column if not exists electricity_note text;
+alter table public.utility_rows add column if not exists water_note text;
+alter table public.gas_rows add column if not exists gas_note text;
 
 grant usage on schema public to anon;
 grant select, insert, update, delete on table public.utility_rows to anon;

@@ -5,8 +5,8 @@ import { seedUtilityRows, seedGasRows } from './data/seedData';
 import './styles.css';
 
 const STORAGE_KEYS = {
-  utility: 'utility_tracker_rows_v1',
-  gas: 'utility_tracker_gas_v1',
+  utility: 'utility_tracker_rows_v3',
+  gas: 'utility_tracker_gas_v3',
 };
 
 function makeId() {
@@ -68,7 +68,7 @@ function calcMoneyConsumption(rows, amountKey, noteKey) {
     const amount = toNumber(row[amountKey]);
 
     if (amount !== null) {
-      result[row.id] = lastAmount === null ? null : lastAmount + pendingCharge - amount;
+      result[row.id] = lastAmount === null ? null : Math.abs(Number((lastAmount + pendingCharge - amount).toFixed(2)));
       lastAmount = amount;
       pendingCharge = 0;
     } else {
@@ -225,7 +225,7 @@ function UtilityTable({ rows, setRows, onDelete }) {
       <div className="section-head">
         <div>
           <h2>الكهرباء والمياه</h2>
-          <p>سجل الرصيد أو المبلغ، وعدّل الاستهلاك الشهري يدويًا عند الحاجة. ولو فيه شحن اكتبه في الملاحظات بصيغة: شحن 1500.</p>
+          <p>سجل الرصيد أو المبلغ، والاستهلاك الشهري بالجنيه مثل الشيت. ولو فيه شحن اكتبه في الملاحظات بصيغة: شحن 1500.</p>
         </div>
         <div className="buttons-wrap">
           <button className="secondary" onClick={recalculateConsumption}>حساب الاستهلاك تلقائيًا</button>
@@ -247,11 +247,11 @@ function UtilityTable({ rows, setRows, onDelete }) {
             <tr>
               <th>ك.و</th>
               <th>المبلغ</th>
-              <th>الاستهلاك الشهري</th>
+              <th>الاستهلاك الشهري (جنيه)</th>
               <th>ملاحظات</th>
               <th>المتر</th>
               <th>المبلغ</th>
-              <th>الاستهلاك الشهري</th>
+              <th>الاستهلاك الشهري (جنيه)</th>
               <th>ملاحظات</th>
             </tr>
           </thead>
@@ -314,7 +314,7 @@ function GasTable({ rows, setRows, onDelete }) {
       <div className="section-head">
         <div>
           <h2>الغاز</h2>
-          <p>الاستهلاك الشهري للغاز متاح للتعديل يدويًا، وتقدر تعيد حسابه تلقائيًا من الرصيد والشحن.</p>
+          <p>الاستهلاك الشهري للغاز بالجنيه مثل الشيت، متاح للتعديل يدويًا، وتقدر تعيد حسابه تلقائيًا من الرصيد والشحن.</p>
         </div>
         <div className="buttons-wrap">
           <button className="secondary" onClick={recalculateConsumption}>حساب الاستهلاك تلقائيًا</button>
@@ -333,7 +333,7 @@ function GasTable({ rows, setRows, onDelete }) {
             </tr>
             <tr>
               <th>السعر / الرصيد</th>
-              <th>الاستهلاك الشهري</th>
+              <th>الاستهلاك الشهري (جنيه)</th>
               <th>ملاحظات</th>
             </tr>
           </thead>
@@ -423,9 +423,22 @@ export default function App() {
       row_order: row.row_order,
     }));
 
+    const zeroId = '00000000-0000-0000-0000-000000000000';
+
+    const [clearUtility, clearGas] = await Promise.all([
+      supabase.from('utility_rows').delete().neq('id', zeroId),
+      supabase.from('gas_rows').delete().neq('id', zeroId),
+    ]);
+
+    if (clearUtility.error || clearGas.error) {
+      setStatus('فشل تحديث البيانات القديمة. راجع إعدادات قاعدة البيانات.');
+      console.error(clearUtility.error || clearGas.error);
+      return;
+    }
+
     const [utilityResult, gasResult] = await Promise.all([
-      supabase.from('utility_rows').upsert(utilityPayload, { onConflict: 'id' }),
-      supabase.from('gas_rows').upsert(gasPayload, { onConflict: 'id' }),
+      utilityPayload.length ? supabase.from('utility_rows').insert(utilityPayload) : { error: null },
+      gasPayload.length ? supabase.from('gas_rows').insert(gasPayload) : { error: null },
     ]);
 
     if (utilityResult.error || gasResult.error) {
@@ -434,7 +447,7 @@ export default function App() {
       return;
     }
 
-    setStatus('تم حفظ البيانات بنجاح.');
+    setStatus('تم حفظ البيانات بنجاح وتحديث قاعدة البيانات بالقيم الجديدة.');
   };
 
   const deleteRow = async (id, type) => {
@@ -496,7 +509,7 @@ export default function App() {
         <div>
           <span className="eyebrow">متابعة المرافق</span>
           <h1>لوحة متابعة الكهرباء والمياه والغاز</h1>
-          <p>أدخل الرصيد أو المبلغ لكل قراءة، وعدّل الاستهلاك الشهري بالجنيه يدويًا عند الحاجة، مع إمكانية حسابه تلقائيًا من الرصيد والشحن.</p>
+          <p>أدخل الرصيد أو المبلغ لكل قراءة. الاستهلاك الشهري هنا بالجنيه مثل الشيت، وقابل للتعديل يدويًا أو للحساب التلقائي من الرصيد والشحن.</p>
         </div>
         <div className="status-card">
           <span className={hasSupabase ? 'online-dot' : 'offline-dot'} />
